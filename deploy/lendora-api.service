@@ -1,0 +1,21 @@
+[Unit]
+Description=Lendora Nexus synthetic lending API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lendora
+Group=lendora
+WorkingDirectory=/opt/lendora-api
+EnvironmentFile=/etc/lendora-api.env
+ExecStart=/opt/lendora-api/.venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

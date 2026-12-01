@@ -1,0 +1,22 @@
+# Build/test only; no secrets, cloud deployment or automatic promotion.
+trigger:
+  branches:
+    include: [main]
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - checkout: self
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+  - script: |
+      python -m pip install -r requirements-dev.txt
+      python -m unittest discover -s tests -v
+    displayName: Test FastAPI synthetic workflow
+  - script: |
+      mkdir -p "$(Build.ArtifactStagingDirectory)/api"
+      cp main.py requirements.txt .env.example "$(Build.ArtifactStagingDirectory)/api/"
+      cp -r demo deploy "$(Build.ArtifactStagingDirectory)/api/"
+    displayName: Stage API deployment files
+  - publish: $(Build.ArtifactStagingDirectory)/api
+    artifact: lendora-api

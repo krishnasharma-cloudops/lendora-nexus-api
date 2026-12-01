@@ -1,0 +1,38 @@
+name: API integration tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sqlite-and-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: lendora
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lendora"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Initialize disposable PostgreSQL service
+        env:
+          PGPASSWORD: ci-only-password
+        run: |
+          psql -h localhost -U postgres -d lendora -v ON_ERROR_STOP=1 -c "CREATE ROLE lendora_app LOGIN PASSWORD 'ci-only-app-password';"
+          psql -h localhost -U postgres -d lendora -v ON_ERROR_STOP=1 -f demo/01-schema.sql
+          psql -h localhost -U postgres -d lendora -v ON_ERROR_STOP=1 -f demo/02-demo-data.sql
+          psql -h localhost -U postgres -d lendora -v ON_ERROR_STOP=1 -f demo/03-app-grants.sql
+      - name: Test runtime role against ephemeral PostgreSQL
+        env:
+          DATABASE_URL: postgresql://lendora_app:ci-only-app-password@localhost:5432/lendora?sslmode=disable
+        run: python -m unittest discover -s tests -v
